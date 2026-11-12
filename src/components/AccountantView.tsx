@@ -14,7 +14,7 @@ import {
   LayoutDashboard, Database, AlertTriangle
 } from 'lucide-react';
 import { JobEntry, Driver, ContainerSize, OperationType, UserRole } from '../types';
-import { formatDateTime, formatDateOnly, stripDiacritics, getShiftUtcRange, getDateTimeRangeUtc, isJobInUtcRange, getShiftDateStr, todayVN, getAutoShift, cleanContainerNo, cleanPastedContainerNo, formatJobNotesDisplay, findDuplicateJob } from '../utils';
+import { formatDateTime, formatDateOnly, stripDiacritics, getShiftUtcRange, getWorkDayRangeUtc, isJobInUtcRange, getShiftDateStr, todayVN, getAutoShift, addDaysToDateStr, cleanContainerNo, cleanPastedContainerNo, formatJobNotesDisplay, findDuplicateJob } from '../utils';
 import { ContainerSizeRow, OperationRateRow, OperationTypeRow, ReconciliationReportType, ReportReconciliationRow } from '../lib/supabaseTypes';
 import { Account, ConfigLists, fetchJobs, fetchJobsPage, fetchReconciliations, upsertReconciliation } from '../lib/api';
 import { exportShiftReportToExcel } from '../lib/exportExcel';
@@ -180,19 +180,12 @@ export default function AccountantView({
   interface TabFilterState {
     date: string;
     toDate: string;
-    // Giờ:phút bắt đầu/kết thúc áp dụng khi lọc theo khoảng ngày (date !== toDate) - mặc định
-    // "00:00"/"23:59" (= trọn ngày, giống hệt hành vi trước khi có 2 ô giờ này) để không đổi kết
-    // quả của ai chưa từng đụng vào ô giờ. Không áp dụng khi lọc theo Ca ngày/Ca đêm (1 ngày).
-    fromTime: string;
-    toTime: string;
     shift: 'day' | 'night';
     driver: string;
   }
   const makeDefaultFilters = (): TabFilterState => ({
     date: todayVN(),
     toDate: todayVN(),
-    fromTime: '00:00',
-    toTime: '23:59',
     shift: 'night',
     driver: 'all',
   });
@@ -209,18 +202,12 @@ export default function AccountantView({
   const currentFilters = tabFilters[activeTab];
   const filterDate = currentFilters.date;
   const filterToDate = currentFilters.toDate;
-  const filterFromTime = currentFilters.fromTime;
-  const filterToTime = currentFilters.toTime;
   const filterShift = currentFilters.shift;
   const filterDriver = currentFilters.driver;
   const setFilterDate = (value: string) =>
     setTabFilters((prev) => ({ ...prev, [activeTab]: { ...prev[activeTab], date: value } }));
   const setFilterToDate = (value: string) =>
     setTabFilters((prev) => ({ ...prev, [activeTab]: { ...prev[activeTab], toDate: value } }));
-  const setFilterFromTime = (value: string) =>
-    setTabFilters((prev) => ({ ...prev, [activeTab]: { ...prev[activeTab], fromTime: value } }));
-  const setFilterToTime = (value: string) =>
-    setTabFilters((prev) => ({ ...prev, [activeTab]: { ...prev[activeTab], toTime: value } }));
   const setFilterShift = (value: 'day' | 'night') =>
     setTabFilters((prev) => ({ ...prev, [activeTab]: { ...prev[activeTab], shift: value } }));
   const setFilterDriver = (value: string) =>
@@ -276,10 +263,12 @@ export default function AccountantView({
 
   // Khoảng UTC tương ứng với bộ lọc ngày/ca đang chọn của tab hiện tại - dùng để tải đúng dữ liệu
   // cần thiết trực tiếp từ Supabase (xem "scopedJobs" bên dưới) thay vì lọc lại 1 mảng khổng lồ.
-  // Chế độ khoảng ngày (isRangeMode) cho chọn thêm giờ:phút bắt đầu/kết thúc (mặc định 00:00/23:59
-  // = trọn ngày); chế độ Ca ngày/đêm (1 ngày) vẫn giữ nguyên khung giờ cố định của ca.
+  // Chế độ khoảng ngày (isRangeMode) lấy TRỌN NGÀY LÀM VIỆC 7h-7h (7h sáng ngày đầu đến 7h sáng
+  // ngày SAU ngày cuối) - tức trọn cả ca ngày lẫn ca đêm của ngày cuối, không neo theo nửa đêm 00h
+  // (nếu neo 00h/23:59 sẽ cắt đứt mất đuôi ca đêm ngày cuối, vì ca đêm "ngày X" chạy tới tận 7h
+  // sáng ngày X+1). Chế độ Ca ngày/đêm (1 ngày) vẫn giữ nguyên khung giờ cố định của ca.
   const activeRange = isRangeMode
-    ? getDateTimeRangeUtc(filterDate, filterFromTime, filterToDate, filterToTime)
+    ? getWorkDayRangeUtc(filterDate, filterToDate)
     : getShiftUtcRange(filterDate, filterShift);
 
   // Apply filters - tách riêng thành hàm để dùng lại được cho dữ liệu vừa tải mới (vd trước khi
@@ -506,10 +495,10 @@ export default function AccountantView({
     const formattedDate = formatDateOnly(filterDate);
 
     if (isRangeMode) {
-      // "HH:mm" -> "HHhmm" (vd "06:30" -> "06h30"), khớp định dạng tiêu đề báo cáo nâng/hạ, đảo
-      // chuyển. Mặc định fromTime/toTime là "00:00"/"23:59" (trọn ngày) khi chưa tự chỉnh giờ.
-      const toHourMark = (hm: string) => hm.replace(':', 'h');
-      return `Từ ${toHourMark(filterFromTime)} ngày ${formattedDate} đến ${toHourMark(filterToTime)} ngày ${formatDateOnly(filterToDate)}`;
+      // Khoảng ngày luôn lấy trọn 7h sáng ngày đầu đến 7h sáng ngày SAU ngày cuối (trọn cả ca
+      // ngày lẫn ca đêm của ngày cuối) - xem lý do ở "activeRange" phía trên.
+      const formattedNextToDate = formatDateOnly(`${addDaysToDateStr(filterToDate, 1)}T12:00:00Z`);
+      return `Từ 07:00 ngày ${formattedDate} đến 07:00 ngày ${formattedNextToDate}`;
     }
 
     // Ca đêm bắt đầu tối filterDate, kết thúc sáng ngày kế tiếp.
@@ -934,23 +923,15 @@ export default function AccountantView({
           không phải lọc theo 1 ca), nên không dùng chung bộ lọc ca/ngày/tài xế ở đây. */}
       {activeTab !== 'settings_users' && activeTab !== 'settings_master' && activeTab !== 'overview' && (
       <div className="bg-white border-b border-slate-200 px-6 py-4 flex flex-wrap items-center gap-4 no-print shadow-xs">
-        {/* Date Range Filter - khi đang lọc theo khoảng ngày (isRangeMode), cho chọn thêm giờ:phút
-            ngay trong cùng 1 popup lịch (showTime) thay vì tách riêng ô giờ bên ngoài. Chế độ Ca
-            ngày/đêm (lọc 1 ngày) không cần giờ riêng vì khung giờ đã cố định theo ca. Mặc định
-            00:00-23:59 (trọn ngày) nên không chỉnh gì thì kết quả giống hệt trước khi có giờ. */}
+        {/* Date Range Filter - chỉ chọn ngày, không chọn giờ. Khi khác ngày (isRangeMode), khoảng
+            lọc tự động lấy trọn 7h sáng ngày đầu đến 7h sáng ngày SAU ngày cuối (xem "activeRange"
+            phía trên) để không bao giờ cắt đứt đuôi ca đêm của ngày cuối. */}
         <DateRangePicker
           from={filterDate}
           to={filterToDate}
           onChange={(newFrom, newTo) => {
             setFilterDate(newFrom);
             setFilterToDate(newTo);
-          }}
-          showTime={isRangeMode}
-          fromTime={filterFromTime}
-          toTime={filterToTime}
-          onTimeChange={(newFromTime, newToTime) => {
-            setFilterFromTime(newFromTime);
-            setFilterToTime(newToTime);
           }}
         />
 

@@ -215,24 +215,15 @@ export function getDateRangeUtc(fromDateStr: string, toDateStr: string): { from:
 }
 
 /**
- * Khoảng UTC (ISO) tương ứng với 1 khoảng ngày-giờ-phút cụ thể (giờ VN cố định) - dùng cho bộ lọc
- * "từ ngày đến ngày" khi tài xế/kế toán chọn thêm giờ:phút thay vì trọn ngày lịch.
- * "toTime" là mốc BAO GỒM cả phút đó (vd "23:59" nghĩa là tới hết 23:59:59), nên cộng thêm 1 phút
- * để ra mốc loại trừ dùng cho so sánh "<". Nhờ vậy fromTime="00:00"/toTime="23:59" (giá trị mặc
- * định khi người dùng chưa đụng vào ô giờ) cho kết quả giống hệt getDateRangeUtc - không đổi hành
- * vi của những bộ lọc đang dùng theo trọn ngày.
+ * Khoảng UTC (ISO) của "ngày làm việc" 7h-7h: từ 7h sáng fromDateStr đến 7h sáng ngày SAU
+ * toDateStr - tức trọn cả ca ngày (7h-19h) lẫn ca đêm (19h-7h hôm sau) của toDateStr. Dùng cho bộ
+ * lọc "từ ngày đến ngày" thay vì neo theo nửa đêm 00h như getDateRangeUtc, vì neo 00h/23:59 sẽ cắt
+ * đứt mất đuôi ca đêm của ngày cuối (ca đêm "ngày X" chạy tới tận 7h sáng ngày X+1).
  */
-export function getDateTimeRangeUtc(
-  fromDateStr: string,
-  fromTime: string,
-  toDateStr: string,
-  toTime: string
-): { from: string; to: string } {
-  const [fromHour, fromMinute] = fromTime.split(':').map(Number);
-  const [toHour, toMinute] = toTime.split(':').map(Number);
+export function getWorkDayRangeUtc(fromDateStr: string, toDateStr: string): { from: string; to: string } {
   return {
-    from: new Date(vnWallClockToUtcMs(fromDateStr, fromHour, 0, fromMinute)).toISOString(),
-    to: new Date(vnWallClockToUtcMs(toDateStr, toHour, 0, toMinute) + 60_000).toISOString(),
+    from: new Date(vnWallClockToUtcMs(fromDateStr, 7)).toISOString(),
+    to: new Date(vnWallClockToUtcMs(toDateStr, 7, 1)).toISOString(),
   };
 }
 
