@@ -515,6 +515,7 @@ export default function App() {
               shippingLines={configLists.lines.filter((l) => l.is_active).map((l) => l.code)}
               sizes={configLists.sizes.filter((s) => s.is_active)}
               operations={configLists.operations.filter((o) => o.is_active)}
+              fullName={currentAccount.fullName}
               isAdmin={currentAccount.role === 'admin'}
               onAddJob={handleAddJobAdmin}
               onUpdateJob={handleUpdateJob}

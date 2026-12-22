@@ -45,6 +45,14 @@ export default function SearchableSelect({
     }
   };
 
+  const openOptions = () => {
+    cancelClose();
+    if (!isOpen) {
+      setQuery('');
+      setIsOpen(true);
+    }
+  };
+
   return (
     <div className={`relative ${className}`}>
       <div className="flex items-center gap-2 bg-slate-100 border border-slate-200 focus-within:border-slate-400 px-3 py-1.5 rounded-lg">
@@ -55,11 +63,8 @@ export default function SearchableSelect({
             setQuery(e.target.value);
             setIsOpen(true);
           }}
-          onFocus={() => {
-            cancelClose();
-            setQuery('');
-            setIsOpen(true);
-          }}
+          onFocus={openOptions}
+          onClick={openOptions}
           onBlur={closeSoon}
           placeholder={placeholder}
           className="bg-transparent border-none text-sm font-bold text-slate-700 focus:outline-none w-full placeholder-slate-400"

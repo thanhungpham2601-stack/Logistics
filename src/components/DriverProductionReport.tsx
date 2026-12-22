@@ -54,11 +54,11 @@ export default function DriverProductionReport({
   };
 
   return (
-    <div className="flex-1 p-6 overflow-auto space-y-4">
-      <div className="bg-white border border-slate-200 rounded-xl shadow-xs">
-        <div className="flex items-center justify-between px-6 pt-6 pb-3">
+    <div className="min-w-0 space-y-4">
+      <div className="management-panel">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 pb-3">
           <div>
-            <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
+            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <Users className="w-5 h-5 text-blue-600" />
               <span>{title}</span>
             </h2>
@@ -67,7 +67,7 @@ export default function DriverProductionReport({
           <button
             onClick={handleExport}
             disabled={isExporting}
-            className="flex items-center space-x-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-white font-bold text-sm px-4 py-2.5 rounded-lg transition-all cursor-pointer"
+            className="management-button no-print"
           >
             {isExporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
             <span>{isExporting ? 'Đang tạo file...' : 'Tải Excel'}</span>
@@ -75,7 +75,7 @@ export default function DriverProductionReport({
         </div>
 
         {/* Tabs con */}
-        <div className="flex gap-1 px-6 border-b border-slate-200">
+        <div className="flex flex-wrap gap-1 px-4 border-b border-slate-200 no-print">
           <button
             onClick={() => setSubTab('driver')}
             className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-bold rounded-t-lg cursor-pointer transition-all border-b-2 -mb-px ${
@@ -100,10 +100,10 @@ export default function DriverProductionReport({
           </button>
         </div>
 
-        <div className="p-6">
+        <div className="management-production-panel">
           {subTab === 'driver' ? (
             <>
-              <div className="overflow-x-auto border border-slate-300">
+              <div className="management-production-table overflow-x-auto border border-slate-300">
                 <table className="w-full text-center text-xs border-collapse">
                   <thead>
                     <tr className="bg-[#FFD966] text-black font-extrabold border-b border-slate-400">
@@ -152,7 +152,7 @@ export default function DriverProductionReport({
               </p>
             </>
           ) : (
-            <div className="overflow-x-auto border border-slate-300">
+            <div className="management-production-table overflow-x-auto border border-slate-300">
               <table className="w-full text-center text-xs border-collapse">
                 <thead>
                   <tr className="bg-[#FFD966] text-black font-extrabold border-b border-slate-400">

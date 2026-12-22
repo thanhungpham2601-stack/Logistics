@@ -37,6 +37,7 @@ export default function DateRangePicker({ from, to, onChange }: DateRangePickerP
       format="DD/MM/YYYY"
       allowClear={false}
       presets={PRESETS}
+      classNames={{ popup: { root: 'management-date-popup' } }}
       onChange={(dates) => {
         if (!dates || !dates[0] || !dates[1]) return;
         onChange(dates[0].format(YMD), dates[1].format(YMD));

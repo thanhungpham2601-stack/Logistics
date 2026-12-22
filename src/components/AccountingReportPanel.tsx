@@ -109,11 +109,11 @@ export default function AccountingReportPanel({ jobs, rates, subtitle }: Account
   const grandTotal = driverGroups.reduce((sum, g) => sum + g.totalAmount, 0);
 
   return (
-    <div className="flex-1 p-6 overflow-auto space-y-6">
-      <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-xs">
-        <div className="flex items-center justify-between mb-4 border-b border-slate-100 pb-3">
+    <div className="min-w-0 space-y-4">
+      <div className="management-panel management-production-panel">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4 border-b border-slate-100 pb-3">
           <div>
-            <h2 className="text-lg font-black text-slate-900 flex items-center space-x-2">
+            <h2 className="text-base font-bold text-slate-900 flex items-center space-x-2">
               <Calculator className="w-5 h-5 text-emerald-600" />
               <span>Báo Cáo Kế Toán - Sản Lượng &amp; Thanh Toán</span>
             </h2>
@@ -172,7 +172,7 @@ export default function AccountingReportPanel({ jobs, rates, subtitle }: Account
       </div>
 
       {/* Line report - for shipping-line invoice reconciliation */}
-      <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-xs">
+      <div className="management-panel management-production-panel">
         <h3 className="text-xs font-black uppercase text-slate-500 flex items-center space-x-1.5 mb-4">
           <Ship className="w-4 h-4 text-indigo-500" />
           <span>Đối soát theo hãng tàu</span>

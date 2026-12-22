@@ -1,59 +1,63 @@
-import React, { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Palette, Check } from 'lucide-react';
 import { THEMES, ThemeName, applyTheme } from '../lib/theme';
 
 interface ThemePickerProps {
   currentTheme: ThemeName;
   onChange: (theme: ThemeName) => void;
-  collapsed?: boolean;
 }
 
-export default function ThemePicker({ currentTheme, onChange, collapsed }: ThemePickerProps) {
+export default function ThemePicker({ currentTheme, onChange }: ThemePickerProps) {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
-  const handlePick = (theme: ThemeName) => {
-    applyTheme(theme);
-    onChange(theme);
+  function closePicker() {
     setOpen(false);
-  };
+    triggerRef.current?.focus();
+  }
 
   return (
-    <div className="relative">
+    <div className="relative" onKeyDown={(event) => {
+      if (open && event.key === 'Escape') {
+        event.preventDefault();
+        closePicker();
+      }
+    }}>
       <button
-        onClick={() => setOpen((v) => !v)}
-        title="Đổi giao diện"
-        className={`w-full flex items-center font-bold text-xs px-4 py-3 rounded-xl transition-all cursor-pointer text-slate-600 hover:text-slate-900 hover:bg-slate-100 ${
-          collapsed ? 'lg:justify-center' : ''
-        } space-x-3 text-left`}
+        type="button"
+        ref={triggerRef}
+        onClick={() => setOpen((current) => !current)}
+        aria-expanded={open}
+        aria-controls="management-theme-options"
+        aria-label="Đổi màu giao diện"
+        title="Đổi màu giao diện"
+        className="management-nav-link management-theme-trigger"
       >
-        <Palette className="w-4.5 h-4.5 shrink-0" style={{ color: 'var(--theme-primary)' }} />
-        <span className={collapsed ? 'lg:hidden' : ''}>Giao Diện</span>
+        <Palette size={18} aria-hidden="true" />
+        <span className="management-nav-text">Giao diện</span>
       </button>
 
       {open && (
         <>
-          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute z-50 bottom-full mb-2 left-0 bg-white border border-slate-200 rounded-xl p-3 shadow-xl w-56">
-            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2.5">Chọn màu giao diện</p>
-            <div className="flex flex-wrap gap-2.5">
-              {THEMES.map((t) => (
+          <div className="fixed inset-0 z-1" onClick={closePicker} />
+          <div id="management-theme-options" className="management-theme-popover" role="group" aria-label="Màu giao diện">
+            <p className="mb-3 text-xs font-semibold">Màu giao diện</p>
+            <div className="flex flex-wrap gap-2">
+              {THEMES.map(({ name, label, swatch }) => (
                 <button
-                  key={t.name}
-                  onClick={() => handlePick(t.name)}
-                  title={t.label}
-                  className="relative w-8 h-8 rounded-full cursor-pointer transition-transform hover:scale-110"
-                  style={{
-                    backgroundColor: t.swatch,
-                    boxShadow: currentTheme === t.name ? `0 0 0 2px #ffffff, 0 0 0 4px ${t.swatch}` : undefined,
-                  }}
+                  key={name}
+                  type="button"
+                  onClick={() => { applyTheme(name); onChange(name); closePicker(); }}
+                  aria-label={label}
+                  aria-pressed={currentTheme === name}
+                  title={label}
+                  className="grid size-8 cursor-pointer place-items-center rounded-full text-white"
+                  style={{ backgroundColor: swatch }}
                 >
-                  {currentTheme === t.name && (
-                    <Check className="w-4 h-4 text-white absolute inset-0 m-auto drop-shadow" />
-                  )}
+                  {currentTheme === name && <Check size={15} aria-hidden="true" />}
                 </button>
               ))}
             </div>
-            <p className="text-[10px] text-slate-500 mt-2.5">{THEMES.find((t) => t.name === currentTheme)?.label}</p>
           </div>
         </>
       )}

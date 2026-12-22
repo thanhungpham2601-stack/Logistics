@@ -323,24 +323,26 @@ export default function AdminSettingsView({
   };
 
   return (
-    <div className="flex-1 p-6 overflow-auto">
-      <div className="space-y-6">
+    <div className="min-w-0">
+      <div className="space-y-4">
         {tab === 'users' && (
-          <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
+          <div className="management-panel management-settings-panel space-y-4">
             {/* Search + Add user */}
             <div className="flex flex-wrap items-center gap-3">
-              <div className="flex-1 min-w-[220px] relative">
+              <div className="relative min-w-0 flex-[1_1_220px]">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={userSearch}
                   onChange={(e) => { setUserSearch(e.target.value); setUserPage(0); }}
-                  placeholder="Tìm theo tên, tài khoản, SĐT, email..."
-                  className="w-full bg-slate-50 border border-slate-200 focus:border-slate-300 rounded-lg pl-9 pr-9 py-2 text-sm focus:outline-none placeholder-slate-400 transition-colors"
+                  aria-label="Tìm người dùng"
+                  placeholder="Tên, tài khoản, SĐT, email…"
+                  className="management-input w-full pl-9 pr-9"
                 />
                 {userSearch && (
                   <button
                     type="button"
+                    aria-label="Xóa từ khóa tìm kiếm"
                     onClick={() => { setUserSearch(''); setUserPage(0); }}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
                   >
@@ -351,18 +353,18 @@ export default function AdminSettingsView({
               <button
                 type="button"
                 onClick={() => { setAddUserErrors({}); setShowAddUserModal(true); }}
-                className="flex items-center justify-center space-x-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm px-4 py-2 rounded-lg cursor-pointer shrink-0"
+                className="management-button management-button-primary"
               >
                 <Plus className="w-4 h-4" />
-                <span>Thêm Người Dùng</span>
+                <span>Thêm người dùng</span>
               </button>
             </div>
 
             {/* User list */}
-            <div className="overflow-x-auto">
+            <div className="management-users-table">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-left text-[10px] uppercase text-slate-400 font-bold border-b border-slate-200">
+                  <tr className="text-left border-b border-slate-200">
                     <th className="py-2 pr-2">Họ và tên</th>
                     <th className="py-2 pr-2">Tài khoản</th>
                     <th className="py-2 pr-2">Vai trò</th>
@@ -533,17 +535,17 @@ export default function AdminSettingsView({
         )}
 
         {showAddUserModal && (
-          <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 flex items-center justify-center p-4 backdrop-blur-xs">
-            <div className="bg-white rounded-2xl max-w-lg w-full border border-slate-200 shadow-2xl p-6 relative">
+          <div className="management-modal-backdrop no-print">
+            <div className="management-modal" role="dialog" aria-modal="true" aria-labelledby="management-user-dialog-title">
               <button
                 type="button"
                 onClick={() => setShowAddUserModal(false)}
-                className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 cursor-pointer"
+                aria-label="Đóng biểu mẫu" className="management-icon-button management-modal-close"
               >
                 <X className="w-5 h-5" />
               </button>
 
-              <h3 className="text-lg font-black text-slate-900 border-b border-slate-100 pb-3 mb-4">Thêm Người Dùng Mới</h3>
+              <h2 className="management-modal-title" id="management-user-dialog-title">Thêm người dùng</h2>
 
               <form onSubmit={handleCreateAccount} className="space-y-4">
                 <div className="space-y-1">
@@ -646,10 +648,10 @@ export default function AdminSettingsView({
                   <button
                     type="submit"
                     disabled={busy}
-                    className="flex items-center justify-center space-x-1.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-sm px-4 py-2 rounded-lg cursor-pointer"
+                    className="management-button management-button-primary"
                   >
                     {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-                    <span>Thêm Người Dùng</span>
+                    <span>Thêm người dùng</span>
                   </button>
                 </div>
               </form>
@@ -658,13 +660,13 @@ export default function AdminSettingsView({
         )}
 
         {tab === 'config' && (
-          <div className="grid md:grid-cols-3 gap-4">
+          <div className="management-settings-grid">
             {/* Shipping lines */}
-            <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 space-y-3">
-              <h3 className="text-xs font-black uppercase text-slate-500 flex items-center space-x-1.5">
+            <div className="management-panel management-catalog-card space-y-3">
+              <h2>
                 <Ship className="w-4 h-4 text-blue-500" />
                 <span>Hãng Tàu (Lines)</span>
-              </h3>
+              </h2>
               <form onSubmit={handleAddLine} className="flex gap-1.5">
                 <input
                   value={newLineCode}
@@ -678,7 +680,7 @@ export default function AdminSettingsView({
                   placeholder="Tên đầy đủ"
                   className="w-1/2 border border-slate-300 rounded-lg px-2 py-1.5 text-xs focus:outline-none"
                 />
-                <button type="submit" disabled={busy} className="p-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg cursor-pointer">
+                <button type="submit" disabled={busy} aria-label="Thêm mục" className="management-button management-catalog-add">
                   <Plus className="w-4 h-4" />
                 </button>
               </form>
@@ -702,11 +704,11 @@ export default function AdminSettingsView({
             </div>
 
             {/* Container sizes */}
-            <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 space-y-3">
-              <h3 className="text-xs font-black uppercase text-slate-500 flex items-center space-x-1.5">
+            <div className="management-panel management-catalog-card space-y-3">
+              <h2>
                 <Ruler className="w-4 h-4 text-amber-500" />
                 <span>Kích Thước (Size)</span>
-              </h3>
+              </h2>
               <form onSubmit={handleAddSize} className="flex gap-1.5">
                 <input
                   value={newSizeCode}
@@ -720,7 +722,7 @@ export default function AdminSettingsView({
                   placeholder="Nhãn hiển thị"
                   className="w-1/2 border border-slate-300 rounded-lg px-2 py-1.5 text-xs focus:outline-none"
                 />
-                <button type="submit" disabled={busy} className="p-1.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg cursor-pointer">
+                <button type="submit" disabled={busy} aria-label="Thêm mục" className="management-button management-catalog-add">
                   <Plus className="w-4 h-4" />
                 </button>
               </form>
@@ -741,11 +743,11 @@ export default function AdminSettingsView({
             </div>
 
             {/* Operation types (labels fixed by business process, only enable/disable) */}
-            <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 space-y-3">
-              <h3 className="text-xs font-black uppercase text-slate-500 flex items-center space-x-1.5">
+            <div className="management-panel management-catalog-card space-y-3">
+              <h2>
                 <Calculator className="w-4 h-4 text-purple-500" />
                 <span>Loại Tác Nghiệp</span>
-              </h3>
+              </h2>
               <form onSubmit={handleAddOperationType} className="flex gap-1.5">
                 <input
                   value={newOpCode}
@@ -759,7 +761,7 @@ export default function AdminSettingsView({
                   placeholder="Tên hiển thị"
                   className="w-1/2 border border-slate-300 rounded-lg px-2 py-1.5 text-xs focus:outline-none"
                 />
-                <button type="submit" disabled={busy} className="p-1.5 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg cursor-pointer">
+                <button type="submit" disabled={busy} aria-label="Thêm mục" className="management-button management-catalog-add">
                   <Plus className="w-4 h-4" />
                 </button>
               </form>
@@ -780,11 +782,11 @@ export default function AdminSettingsView({
             </div>
 
             {/* Dao chuyen subtypes */}
-            <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 space-y-3">
-              <h3 className="text-xs font-black uppercase text-slate-500 flex items-center space-x-1.5">
+            <div className="management-panel management-catalog-card space-y-3">
+              <h2>
                 <Repeat className="w-4 h-4 text-orange-500" />
                 <span>Phân Loại Đảo Chuyển</span>
-              </h3>
+              </h2>
               <form onSubmit={handleAddSubtype} className="flex gap-1.5">
                 <input
                   value={newSubtypeCode}
@@ -798,7 +800,7 @@ export default function AdminSettingsView({
                   placeholder="Tên hiển thị"
                   className="w-1/2 border border-slate-300 rounded-lg px-2 py-1.5 text-xs focus:outline-none"
                 />
-                <button type="submit" disabled={busy} className="p-1.5 bg-orange-600 hover:bg-orange-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg cursor-pointer">
+                <button type="submit" disabled={busy} aria-label="Thêm mục" className="management-button management-catalog-add">
                   <Plus className="w-4 h-4" />
                 </button>
               </form>
@@ -820,11 +822,11 @@ export default function AdminSettingsView({
 
             {/* Ghi chú đảo chuyển - danh sách ghi chú cụ thể tài xế chọn khi tác nghiệp Đảo chuyển,
                 mỗi ghi chú gắn với 1 Phân Loại Đảo Chuyển ở trên để làm báo cáo. */}
-            <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 space-y-3">
-              <h3 className="text-xs font-black uppercase text-slate-500 flex items-center space-x-1.5">
+            <div className="management-panel management-catalog-card space-y-3">
+              <h2>
                 <MessageSquareText className="w-4 h-4 text-orange-500" />
                 <span>Ghi Chú Đảo Chuyển</span>
-              </h3>
+              </h2>
               <form onSubmit={handleAddDaoChuyenNote} className="space-y-1.5">
                 <input
                   value={newDaoChuyenNoteLabel}
@@ -842,7 +844,7 @@ export default function AdminSettingsView({
                       <option key={st.code} value={st.code}>{st.label}</option>
                     ))}
                   </select>
-                  <button type="submit" disabled={busy} className="p-1.5 bg-orange-600 hover:bg-orange-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg cursor-pointer">
+                  <button type="submit" disabled={busy} aria-label="Thêm mục" className="management-button management-catalog-add">
                     <Plus className="w-4 h-4" />
                   </button>
                 </div>
@@ -869,11 +871,11 @@ export default function AdminSettingsView({
             </div>
 
             {/* Equipment types (thiet bi su dung - loai xe tai xe dieu khien) */}
-            <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 space-y-3">
-              <h3 className="text-xs font-black uppercase text-slate-500 flex items-center space-x-1.5">
+            <div className="management-panel management-catalog-card space-y-3">
+              <h2>
                 <Forklift className="w-4 h-4 text-indigo-500" />
                 <span>Thiết Bị Sử Dụng</span>
-              </h3>
+              </h2>
               <form onSubmit={handleAddEquipment} className="flex gap-1.5">
                 <input
                   value={newEquipmentCode}
@@ -887,7 +889,7 @@ export default function AdminSettingsView({
                   placeholder="Tên hiển thị"
                   className="w-1/2 border border-slate-300 rounded-lg px-2 py-1.5 text-xs focus:outline-none"
                 />
-                <button type="submit" disabled={busy} className="p-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg cursor-pointer">
+                <button type="submit" disabled={busy} aria-label="Thêm mục" className="management-button management-catalog-add">
                   <Plus className="w-4 h-4" />
                 </button>
               </form>
@@ -908,11 +910,11 @@ export default function AdminSettingsView({
             </div>
 
             {/* Container types (loai container - lanh / kho / ho mai) */}
-            <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 space-y-3">
-              <h3 className="text-xs font-black uppercase text-slate-500 flex items-center space-x-1.5">
+            <div className="management-panel management-catalog-card space-y-3">
+              <h2>
                 <Container className="w-4 h-4 text-sky-500" />
                 <span>Loại Container</span>
-              </h3>
+              </h2>
               <form onSubmit={handleAddContainerType} className="flex gap-1.5">
                 <input
                   value={newContainerTypeCode}
@@ -926,7 +928,7 @@ export default function AdminSettingsView({
                   placeholder="Tên hiển thị"
                   className="w-1/2 border border-slate-300 rounded-lg px-2 py-1.5 text-xs focus:outline-none"
                 />
-                <button type="submit" disabled={busy} className="p-1.5 bg-sky-600 hover:bg-sky-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg cursor-pointer">
+                <button type="submit" disabled={busy} aria-label="Thêm mục" className="management-button management-catalog-add">
                   <Plus className="w-4 h-4" />
                 </button>
               </form>
@@ -947,11 +949,11 @@ export default function AdminSettingsView({
             </div>
 
             {/* Note presets */}
-            <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 space-y-3">
-              <h3 className="text-xs font-black uppercase text-slate-500 flex items-center space-x-1.5">
+            <div className="management-panel management-catalog-card space-y-3">
+              <h2>
                 <MessageSquareText className="w-4 h-4 text-teal-500" />
                 <span>Ghi Chú Gợi Ý</span>
-              </h3>
+              </h2>
               <form onSubmit={handleAddNote} className="flex gap-1.5">
                 <input
                   value={newNoteLabel}
@@ -959,7 +961,7 @@ export default function AdminSettingsView({
                   placeholder="Nội dung ghi chú gợi ý"
                   className="flex-1 border border-slate-300 rounded-lg px-2 py-1.5 text-xs focus:outline-none"
                 />
-                <button type="submit" disabled={busy} className="p-1.5 bg-teal-600 hover:bg-teal-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg cursor-pointer">
+                <button type="submit" disabled={busy} aria-label="Thêm mục" className="management-button management-catalog-add">
                   <Plus className="w-4 h-4" />
                 </button>
               </form>

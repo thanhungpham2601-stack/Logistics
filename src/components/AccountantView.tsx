@@ -1,17 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { motion } from 'motion/react';
+import { useLocation } from 'react-router-dom';
 import { DatePicker } from 'antd';
 import dayjs from 'dayjs';
 import {
-  FileSpreadsheet, Printer, Download, Plus,
+  Printer, Download, Plus,
   Trash2, Edit,
   TrendingUp, Search, X,
-  Anchor,
-  Settings, LogOut, Calculator,
-  ChevronsLeft, ChevronsRight, Menu, Loader2,
-  ArrowUpDown, Repeat, Users, ChevronLeft, ChevronRight, ChevronDown,
-  LayoutDashboard, Database, AlertTriangle
+  Loader2, ChevronLeft, ChevronRight, AlertTriangle
 } from 'lucide-react';
 import { JobEntry, Driver, ContainerSize, OperationType, UserRole } from '../types';
 import { formatDateTime, formatDateOnly, stripDiacritics, getShiftUtcRange, getWorkDayRangeUtc, isJobInUtcRange, getShiftDateStr, todayVN, getAutoShift, addDaysToDateStr, cleanContainerNo, cleanPastedContainerNo, formatJobNotesDisplay, findDuplicateJob } from '../utils';
@@ -25,9 +20,8 @@ import OperationSummaryReport from './OperationSummaryReport';
 import DriverProductionReport from './DriverProductionReport';
 import SearchableSelect from './SearchableSelect';
 import DateRangePicker from './DateRangePicker';
-import ThemePicker from './ThemePicker';
 import DashboardOverview from './DashboardOverview';
-import { ThemeName, getStoredTheme } from '../lib/theme';
+import ManagementLayout, { MANAGEMENT_PAGES, ManagementPage, ManagementPageHeading } from './ManagementLayout';
 
 interface AccountantViewProps {
   jobs: JobEntry[];
@@ -36,6 +30,7 @@ interface AccountantViewProps {
   shippingLines: string[];
   sizes: ContainerSizeRow[];
   operations: OperationTypeRow[];
+  fullName: string;
   isAdmin: boolean;
   onAddJob: (job: JobEntry) => Promise<void>;
   onUpdateJob: (job: JobEntry) => Promise<void>;
@@ -70,15 +65,15 @@ interface AccountantViewProps {
 
 function StatCard({ label, value, color, icon }: { label: string; value: number; color: string; icon: React.ReactNode }) {
   return (
-    <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between transition-all hover:shadow-md">
+    <div className="management-panel management-stat-card">
       <div>
-        <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">{label}</span>
-        <span className="text-2xl font-bold text-slate-900 font-mono mt-1 block">
-          {value} <span className="text-xs font-bold text-slate-400">công</span>
+        <span className="management-stat-label">{label}</span>
+        <span className="management-stat-value">
+          {value} <span>công</span>
         </span>
       </div>
       <div
-        className="w-11 h-11 rounded-xl flex items-center justify-center font-black font-mono text-sm shrink-0"
+        className="management-stat-icon"
         style={{ backgroundColor: `color-mix(in srgb, ${color} 12%, white)`, color }}
       >
         {icon}
@@ -94,6 +89,7 @@ export default function AccountantView({
   shippingLines,
   sizes,
   operations,
+  fullName,
   isAdmin,
   onAddJob,
   onUpdateJob,
@@ -124,44 +120,16 @@ export default function AccountantView({
   onToggleNotePreset,
   onDeleteNotePreset
 }: AccountantViewProps) {
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [theme, setTheme] = useState<ThemeName>(getStoredTheme());
-
-  // Mỗi tab có URL riêng: /accountant/tong-quan (mặc định), /accountant/danh-sach-san-luong, /accountant/report,
-  // /accountant/theo-tai-xe, /accountant/nang-ha, /accountant/dao-chuyen, /accountant/settings/nguoi-dung,
-  // /accountant/settings/master-data. "Thiết Lập Hệ Thống" tách thành 2 sub-menu (Người Dùng / Master Data) -
-  // mỗi cái có link riêng để có thể vào thẳng/bookmark, thay vì gộp chung 1 route rồi chuyển tab trong trang.
-  type AccountantTab = 'overview' | 'dashboard' | 'report' | 'driver' | 'nang_ha' | 'dao_chuyen' | 'settings_users' | 'settings_master';
-  const location = useLocation();
-  const navigate = useNavigate();
-  const urlTab: AccountantTab = location.pathname.endsWith('/settings/master-data')
-    ? 'settings_master'
-    : location.pathname.endsWith('/settings') || location.pathname.endsWith('/settings/nguoi-dung')
-    ? 'settings_users'
-    : location.pathname.endsWith('/danh-sach-san-luong')
-    ? 'dashboard'
-    : location.pathname.endsWith('/report')
-    ? 'report'
-    : location.pathname.endsWith('/theo-tai-xe')
-    ? 'driver'
-    : location.pathname.endsWith('/nang-ha')
-    ? 'nang_ha'
-    : location.pathname.endsWith('/dao-chuyen')
-    ? 'dao_chuyen'
-    : 'overview';
+  const { pathname } = useLocation();
+  const normalizedPath = pathname.replace(/\/+$/, '');
+  const urlTab = (Object.keys(MANAGEMENT_PAGES) as ManagementPage[])
+    .find((page) => normalizedPath === MANAGEMENT_PAGES[page].path)
+    ?? (normalizedPath === '/accountant/settings' ? 'settings_users' : 'overview');
   const isSettingsTab = urlTab === 'settings_users' || urlTab === 'settings_master';
   const activeTab = isSettingsTab && !isAdmin ? 'overview' : urlTab;
 
-  // "Thiết Lập Hệ Thống" là menu xổ (accordion) - 2 sub-menu chỉ hiện khi bấm mở, và tự mở sẵn
-  // nếu đang đứng ở 1 trong 2 trang con đó (vd: vào thẳng bằng link/bookmark).
-  const [settingsMenuOpen, setSettingsMenuOpen] = useState(isSettingsTab);
-  useEffect(() => {
-    if (isSettingsTab) setSettingsMenuOpen(true);
-  }, [isSettingsTab]);
-
   // Mỗi tab giữ ô tìm kiếm riêng - gõ tìm kiếm ở báo cáo này không được ảnh hưởng đến báo cáo khác.
-  const [searchQueries, setSearchQueries] = useState<Record<AccountantTab, string>>({
+  const [searchQueries, setSearchQueries] = useState<Record<ManagementPage, string>>({
     overview: '',
     dashboard: '',
     report: '',
@@ -189,7 +157,7 @@ export default function AccountantView({
     shift: 'night',
     driver: 'all',
   });
-  const [tabFilters, setTabFilters] = useState<Record<AccountantTab, TabFilterState>>({
+  const [tabFilters, setTabFilters] = useState<Record<ManagementPage, TabFilterState>>({
     overview: makeDefaultFilters(),
     dashboard: makeDefaultFilters(),
     report: makeDefaultFilters(),
@@ -212,20 +180,6 @@ export default function AccountantView({
     setTabFilters((prev) => ({ ...prev, [activeTab]: { ...prev[activeTab], shift: value } }));
   const setFilterDriver = (value: string) =>
     setTabFilters((prev) => ({ ...prev, [activeTab]: { ...prev[activeTab], driver: value } }));
-
-  const setActiveTab = (tab: AccountantTab) => {
-    const path: Record<AccountantTab, string> = {
-      overview: '/accountant/tong-quan',
-      dashboard: '/accountant/danh-sach-san-luong',
-      report: '/accountant/report',
-      driver: '/accountant/theo-tai-xe',
-      nang_ha: '/accountant/nang-ha',
-      dao_chuyen: '/accountant/dao-chuyen',
-      settings_users: '/accountant/settings/nguoi-dung',
-      settings_master: '/accountant/settings/master-data',
-    };
-    navigate(path[tab]);
-  };
 
   const isRangeMode = filterToDate !== filterDate;
   const driverOptions = [{ value: 'all', label: 'Tất cả lái xe' }, ...drivers.map((d) => ({ value: d.id, label: d.name }))];
@@ -304,7 +258,7 @@ export default function AccountantView({
   // dùng chung của cả app, giờ mặc định chỉ giữ dữ liệu hôm nay) - nhờ vậy vừa tránh phải tải cả
   // lịch sử job_entries, vừa luôn thấy ngay lượt chấm công mới nhất (kể cả từ tài xế/thiết bị khác)
   // mỗi lần xem lại 1 báo cáo, mà không cần polling/nền chạy liên tục.
-  const REPORT_TABS: readonly AccountantTab[] = ['dashboard', 'report', 'driver', 'nang_ha', 'dao_chuyen'];
+  const REPORT_TABS: readonly ManagementPage[] = ['dashboard', 'report', 'driver', 'nang_ha', 'dao_chuyen'];
   const [scopedJobs, setScopedJobs] = useState<JobEntry[]>([]);
   const [scopedLoading, setScopedLoading] = useState(false);
 
@@ -612,317 +566,47 @@ export default function AccountantView({
       (!searchTerm || driverIdsInFilteredJobs.has(d.id) || stripDiacritics(d.name).includes(searchTerm))
   );
 
+  const showProductionActions = activeTab === 'dashboard' || activeTab === 'report';
+  const section = isSettingsTab ? 'Thiết lập hệ thống' : activeTab === 'dashboard' ? 'Vận hành' : 'Báo cáo';
+
   return (
-    <div className="min-h-screen flex font-sans bg-[#f8fafc] text-slate-800">
-      
-      {/* Backdrop cho menu di động (chỉ hiện dưới breakpoint lg) */}
-      {mobileNavOpen && (
-        <div
-          className="fixed inset-0 bg-black/50 z-40 lg:hidden no-print"
-          onClick={() => setMobileNavOpen(false)}
+    <ManagementLayout activePage={activeTab} fullName={fullName} isAdmin={isAdmin} onLogout={onLogout}>
+      {activeTab !== 'overview' && (
+        <ManagementPageHeading
+          title={MANAGEMENT_PAGES[activeTab].label}
+          section={section}
+          actions={showProductionActions && (
+            <>
+              <button type="button" onClick={handlePrint} className="management-button">
+                <Printer size={16} />
+                In báo cáo
+              </button>
+              <button type="button" onClick={handleExportExcel} disabled={isExporting} className="management-button">
+                {isExporting ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
+                {isExporting ? 'Đang tạo file...' : 'Tải Excel'}
+              </button>
+              <button type="button" onClick={handleOpenAddModal} disabled={isMutating} className="management-button management-button-primary">
+                <Plus size={17} />
+                Thêm lượt mới
+              </button>
+            </>
+          )}
         />
       )}
 
-      {/* Sidebar Navigation - drawer trên di động/tablet, cố định trên desktop */}
-      <aside
-        className={`${mobileNavOpen ? 'flex' : 'hidden'} lg:flex flex-col justify-between fixed lg:static inset-y-0 left-0 z-50 w-64 ${
-          sidebarCollapsed ? 'lg:w-20' : 'lg:w-64'
-        } bg-white text-slate-700 shrink-0 no-print border-r border-slate-200 transition-all duration-200`}
-      >
-        <div className="p-4">
-          <div className={`flex items-center mb-8 ${sidebarCollapsed ? 'flex-col space-y-2' : 'justify-between'}`}>
-            <div className={`flex items-center space-x-3 ${sidebarCollapsed ? 'flex-col space-x-0 space-y-2' : ''}`}>
-              <div className="p-2 rounded-xl shrink-0" style={{ backgroundColor: 'var(--theme-primary)' }}>
-                <Anchor className="w-6 h-6 text-white" />
-              </div>
-              {!sidebarCollapsed && (
-                <div>
-                  <h2 className="text-sm font-black tracking-wider uppercase text-slate-900">VẬN TẢI PRO</h2>
-                  <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">ICD AN GIA</p>
-                </div>
-              )}
-            </div>
-            <button
-              onClick={() => setSidebarCollapsed((v) => !v)}
-              title={sidebarCollapsed ? 'Mở rộng menu' : 'Thu gọn menu'}
-              className="hidden lg:flex p-1.5 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-lg cursor-pointer transition-colors shrink-0"
-            >
-              {sidebarCollapsed ? <ChevronsRight className="w-4 h-4" /> : <ChevronsLeft className="w-4 h-4" />}
-            </button>
-            <button
-              onClick={() => setMobileNavOpen(false)}
-              title="Đóng menu"
-              className="lg:hidden p-1.5 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-lg cursor-pointer transition-colors shrink-0"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          <nav className="space-y-1">
-            <button
-              onClick={() => { setActiveTab('overview'); setMobileNavOpen(false); }}
-              title="Tổng Quan"
-              style={activeTab === 'overview' ? { backgroundColor: 'color-mix(in srgb, var(--theme-primary) 12%, white)', color: 'var(--theme-primary)' } : undefined}
-              className={`w-full flex items-center font-bold text-xs px-4 py-3 rounded-xl transition-all cursor-pointer ${
-                sidebarCollapsed ? 'lg:justify-center' : ''
-              } space-x-3 text-left ${
-                activeTab === 'overview' ? '' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              <LayoutDashboard className="w-4.5 h-4.5 shrink-0" style={{ color: activeTab === 'overview' ? 'var(--theme-primary)' : undefined }} />
-              <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Tổng Quan</span>
-            </button>
-            <button
-              onClick={() => { setActiveTab('dashboard'); setMobileNavOpen(false); }}
-              title="Danh Sách Sản Lượng"
-              style={activeTab === 'dashboard' ? { backgroundColor: 'color-mix(in srgb, var(--theme-primary) 12%, white)', color: 'var(--theme-primary)' } : undefined}
-              className={`w-full flex items-center font-bold text-xs px-4 py-3 rounded-xl transition-all cursor-pointer ${
-                sidebarCollapsed ? 'lg:justify-center' : ''
-              } space-x-3 text-left ${
-                activeTab === 'dashboard' ? '' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              <FileSpreadsheet className="w-4.5 h-4.5 shrink-0" style={{ color: activeTab === 'dashboard' ? 'var(--theme-primary)' : undefined }} />
-              <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Danh Sách Sản Lượng</span>
-            </button>
-            {/* Tạm ẩn menu "Báo Cáo Kế Toán" theo yêu cầu - route /accountant/report vẫn hoạt động
-                bình thường nếu truy cập trực tiếp, chỉ ẩn mục điều hướng này. */}
-            {false && (
-            <button
-              onClick={() => { setActiveTab('report'); setMobileNavOpen(false); }}
-              title="Báo Cáo Kế Toán"
-              className={`w-full flex items-center font-bold text-xs px-4 py-3 rounded-xl transition-all cursor-pointer ${
-                sidebarCollapsed ? 'lg:justify-center' : ''
-              } space-x-3 text-left ${
-                activeTab === 'report' ? 'bg-slate-100 text-slate-900' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              <Calculator className="w-4.5 h-4.5 text-slate-500 shrink-0" />
-              <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Báo Cáo Kế Toán</span>
-            </button>
-            )}
-            <button
-              onClick={() => { setActiveTab('driver'); setMobileNavOpen(false); }}
-              title="Báo Cáo Theo Tài Xế"
-              style={activeTab === 'driver' ? { backgroundColor: 'color-mix(in srgb, var(--theme-primary) 12%, white)', color: 'var(--theme-primary)' } : undefined}
-              className={`w-full flex items-center font-bold text-xs px-4 py-3 rounded-xl transition-all cursor-pointer ${
-                sidebarCollapsed ? 'lg:justify-center' : ''
-              } space-x-3 text-left ${
-                activeTab === 'driver' ? '' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              <Users className="w-4.5 h-4.5 shrink-0" style={{ color: activeTab === 'driver' ? 'var(--theme-primary)' : undefined }} />
-              <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Báo Cáo Theo Tài Xế</span>
-            </button>
-            <button
-              onClick={() => { setActiveTab('nang_ha'); setMobileNavOpen(false); }}
-              title="Báo Cáo Nâng/Hạ"
-              style={activeTab === 'nang_ha' ? { backgroundColor: 'color-mix(in srgb, var(--theme-primary) 12%, white)', color: 'var(--theme-primary)' } : undefined}
-              className={`w-full flex items-center font-bold text-xs px-4 py-3 rounded-xl transition-all cursor-pointer ${
-                sidebarCollapsed ? 'lg:justify-center' : ''
-              } space-x-3 text-left ${
-                activeTab === 'nang_ha' ? '' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              <ArrowUpDown className="w-4.5 h-4.5 shrink-0" style={{ color: activeTab === 'nang_ha' ? 'var(--theme-primary)' : undefined }} />
-              <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Báo Cáo Nâng/Hạ</span>
-            </button>
-            <button
-              onClick={() => { setActiveTab('dao_chuyen'); setMobileNavOpen(false); }}
-              title="Báo Cáo Đảo Chuyển"
-              style={activeTab === 'dao_chuyen' ? { backgroundColor: 'color-mix(in srgb, var(--theme-primary) 12%, white)', color: 'var(--theme-primary)' } : undefined}
-              className={`w-full flex items-center font-bold text-xs px-4 py-3 rounded-xl transition-all cursor-pointer ${
-                sidebarCollapsed ? 'lg:justify-center' : ''
-              } space-x-3 text-left ${
-                activeTab === 'dao_chuyen' ? '' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              <Repeat className="w-4.5 h-4.5 shrink-0" style={{ color: activeTab === 'dao_chuyen' ? 'var(--theme-primary)' : undefined }} />
-              <span className={sidebarCollapsed ? 'lg:hidden' : ''}>Báo Cáo Đảo Chuyển</span>
-            </button>
-            {isAdmin && (
-              <div>
-                <button
-                  onClick={() => {
-                    if (!settingsMenuOpen) {
-                      setSettingsMenuOpen(true);
-                      if (!isSettingsTab) setActiveTab('settings_users');
-                    } else {
-                      setSettingsMenuOpen(false);
-                    }
-                  }}
-                  title="Thiết Lập Hệ Thống"
-                  style={isSettingsTab ? { backgroundColor: 'color-mix(in srgb, var(--theme-primary) 12%, white)', color: 'var(--theme-primary)' } : undefined}
-                  className={`w-full flex items-center font-bold text-xs px-4 py-3 rounded-xl transition-all cursor-pointer ${
-                    sidebarCollapsed ? 'lg:justify-center' : ''
-                  } space-x-3 text-left ${
-                    isSettingsTab ? '' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                  }`}
-                >
-                  <Settings className="w-4.5 h-4.5 shrink-0" style={{ color: isSettingsTab ? 'var(--theme-primary)' : undefined }} />
-                  <span className={`flex-1 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>Thiết Lập Hệ Thống</span>
-                  <ChevronDown
-                    className={`w-3.5 h-3.5 shrink-0 transition-transform ${settingsMenuOpen ? 'rotate-180' : ''} ${sidebarCollapsed ? 'lg:hidden' : ''}`}
-                  />
-                </button>
-                {/* 2 sub-menu, mỗi cái có link riêng (/settings/nguoi-dung, /settings/master-data) - chỉ
-                    hiện khi bấm mở menu cha (xổ xuống), ẩn khi sidebar thu gọn trên desktop. */}
-                {settingsMenuOpen && (
-                  <div className={`ml-4 pl-3 border-l border-slate-200 space-y-0.5 mt-0.5 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
-                    <button
-                      onClick={() => { setActiveTab('settings_users'); setMobileNavOpen(false); }}
-                      className={`w-full flex items-center font-bold text-[11px] px-3 py-2 rounded-lg transition-all cursor-pointer space-x-2 text-left ${
-                        activeTab === 'settings_users' ? 'text-slate-900 bg-slate-100' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50'
-                      }`}
-                    >
-                      <Users className="w-3.5 h-3.5 shrink-0" />
-                      <span>Người Dùng</span>
-                    </button>
-                    <button
-                      onClick={() => { setActiveTab('settings_master'); setMobileNavOpen(false); }}
-                      className={`w-full flex items-center font-bold text-[11px] px-3 py-2 rounded-lg transition-all cursor-pointer space-x-2 text-left ${
-                        activeTab === 'settings_master' ? 'text-slate-900 bg-slate-100' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50'
-                      }`}
-                    >
-                      <Database className="w-3.5 h-3.5 shrink-0" />
-                      <span>Master Data</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-            <ThemePicker currentTheme={theme} onChange={setTheme} collapsed={sidebarCollapsed} />
-          </nav>
+      {showProductionActions && (
+        <div className="management-kpis no-print">
+          <StatCard label="Tổng sản lượng ca" value={totalCount} color="var(--theme-primary)" icon={<TrendingUp size={20} />} />
+          <StatCard label="Sản lượng size 20" value={count20s} color="#087f70" icon="20'" />
+          <StatCard label="Sản lượng size 40" value={count40s} color="#6848c7" icon="40'" />
+          <StatCard label="Sản lượng size 45" value={count45s} color="#a85808" icon="45'" />
         </div>
-
-      </aside>
-
-      {/* Main Content Workspace Area */}
-      <div className="flex-1 flex flex-col min-h-screen overflow-x-hidden">
-        
-        {/* 1. Header with Stats Dashboard */}
-        <div className="bg-white border-b border-slate-200 px-6 py-4 shadow-xs no-print">
-          <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
-            <div>
-              <button
-                onClick={() => setMobileNavOpen(true)}
-                title="Mở menu"
-                className="lg:hidden mb-2 -ml-1.5 p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg cursor-pointer transition-colors"
-              >
-                <Menu className="w-5 h-5" />
-              </button>
-              <h1 className="text-xl md:text-2xl font-bold text-slate-900 mt-1.5 flex items-center space-x-3">
-                <span
-                  className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-                  style={{ backgroundColor: 'color-mix(in srgb, var(--theme-primary) 12%, white)' }}
-                >
-                  {activeTab === 'settings_users' ? (
-                    <Users className="w-5.5 h-5.5" style={{ color: 'var(--theme-primary)' }} />
-                  ) : activeTab === 'settings_master' ? (
-                    <Database className="w-5.5 h-5.5" style={{ color: 'var(--theme-primary)' }} />
-                  ) : activeTab === 'overview' ? (
-                    <LayoutDashboard className="w-5.5 h-5.5" style={{ color: 'var(--theme-primary)' }} />
-                  ) : (
-                    <FileSpreadsheet className="w-5.5 h-5.5" style={{ color: 'var(--theme-primary)' }} />
-                  )}
-                </span>
-                <span>
-                  {activeTab === 'settings_users'
-                    ? 'Thiết Lập Hệ Thống - Người Dùng'
-                    : activeTab === 'settings_master'
-                    ? 'Thiết Lập Hệ Thống - Master Data'
-                    : activeTab === 'overview'
-                    ? 'Tổng Quan'
-                    : activeTab === 'report'
-                    ? 'Báo Cáo Kế Toán'
-                    : activeTab === 'driver'
-                    ? 'Báo Cáo Theo Tài Xế'
-                    : activeTab === 'nang_ha'
-                    ? 'Báo Cáo Nâng/Hạ'
-                    : activeTab === 'dao_chuyen'
-                    ? 'Báo Cáo Đảo Chuyển'
-                    : 'Danh Sách Sản Lượng'}
-                </span>
-              </h1>
-            </div>
-
-          <div className="flex flex-wrap items-center gap-4 ml-auto">
-          {/* Ẩn ở 3 báo cáo tổng hợp (Theo tài xế / Nâng-Hạ / Đảo chuyển) - mỗi báo cáo đó đã có
-              nút "Tải Excel" riêng, còn "Thêm lượt mới"/"In Báo Cáo" không áp dụng cho các màn hình này. */}
-          {(activeTab === 'dashboard' || activeTab === 'report') && (
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handleOpenAddModal}
-              disabled={isMutating}
-              style={{ backgroundColor: 'var(--theme-primary)' }}
-              className="flex items-center space-x-1.5 hover:brightness-110 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold text-sm px-4 py-2.5 rounded-lg shadow-sm hover:shadow transition-all cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Thêm lượt mới</span>
-            </button>
-            <button
-              onClick={handleExportExcel}
-              disabled={isExporting}
-              style={{ backgroundColor: 'color-mix(in srgb, var(--theme-primary) 12%, white)', color: 'var(--theme-primary)' }}
-              className="flex items-center space-x-1.5 hover:brightness-95 disabled:opacity-60 font-bold text-sm px-4 py-2.5 rounded-lg transition-all cursor-pointer"
-            >
-              <Download className="w-4 h-4" />
-              <span>{isExporting ? 'Đang tạo file...' : 'Tải Excel'}</span>
-            </button>
-            <button
-              onClick={handlePrint}
-              className="flex items-center space-x-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-sm px-4 py-2.5 rounded-lg shadow-xs transition-all cursor-pointer"
-            >
-              <Printer className="w-4 h-4" />
-              <span>In Báo Cáo</span>
-            </button>
-          </div>
-          )}
-
-          {/* Tài khoản đang đăng nhập + Đăng xuất - góc phải trên cùng */}
-          <div className="flex items-center gap-3">
-            <div
-              className="w-9 h-9 rounded-full flex items-center justify-center font-bold shadow-sm text-sm shrink-0 border"
-              style={{
-                backgroundColor: 'color-mix(in srgb, var(--theme-primary) 12%, white)',
-                borderColor: 'color-mix(in srgb, var(--theme-primary) 30%, white)',
-                color: 'var(--theme-primary)',
-              }}
-            >
-              {isAdmin ? 'AD' : 'KT'}
-            </div>
-            <div className="hidden sm:block">
-              <p className="text-xs font-bold text-slate-900 leading-tight">{isAdmin ? 'Quản trị viên' : 'Kế toán trưởng'}</p>
-              <p className="text-[9px] text-slate-500 font-bold uppercase tracking-widest">Ban điều hành</p>
-            </div>
-            <button
-              onClick={onLogout}
-              title="Đăng xuất"
-              className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg cursor-pointer transition-colors"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
-          </div>
-        </div>
-
-        {/* Dynamic Interactive Stats widgets - chỉ hiện ở Danh Sách Sản Lượng và Báo Cáo Kế Toán,
-            không phù hợp với 3 báo cáo tổng hợp (Theo tài xế / Nâng-Hạ / Đảo chuyển) vì các báo
-            cáo đó có bảng tổng số liệu riêng theo hãng tàu/tài xế. */}
-        {(activeTab === 'dashboard' || activeTab === 'report') && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard label="Tổng sản lượng ca" value={totalCount} color="var(--theme-primary)" icon={<TrendingUp className="w-5 h-5" />} />
-          <StatCard label="Sản lượng size 20" value={count20s} color="#059669" icon="20'" />
-          <StatCard label="Sản lượng size 40" value={count40s} color="#2563eb" icon="40'" />
-          <StatCard label="Sản lượng size 45" value={count45s} color="#d97706" icon="45'" />
-        </div>
-        )}
-      </div>
+      )}
 
       {/* 2. Filters bar - trang Tổng Quan tự quản lý khoảng ngày riêng (xem xu hướng nhiều ngày,
           không phải lọc theo 1 ca), nên không dùng chung bộ lọc ca/ngày/tài xế ở đây. */}
       {activeTab !== 'settings_users' && activeTab !== 'settings_master' && activeTab !== 'overview' && (
-      <div className="bg-white border-b border-slate-200 px-6 py-4 flex flex-wrap items-center gap-4 no-print shadow-xs">
+      <div className="management-panel management-filters no-print">
         {/* Date Range Filter - chỉ chọn ngày, không chọn giờ. Khi khác ngày (isRangeMode), khoảng
             lọc tự động lấy trọn 7h sáng ngày đầu đến 7h sáng ngày SAU ngày cuối (xem "activeRange"
             phía trên) để không bao giờ cắt đứt đuôi ca đêm của ngày cuối. */}
@@ -936,24 +620,20 @@ export default function AccountantView({
         />
 
         {/* Shift Filter - chỉ áp dụng khi xem đúng 1 ngày */}
-        <div className={`flex items-center space-x-2 bg-slate-100 border border-slate-200 px-1 py-1 rounded-lg ${isRangeMode ? 'opacity-40 pointer-events-none' : ''}`}>
+        <div className="management-shift-filter" aria-label="Ca làm việc" role="group">
           <button
+            type="button"
             onClick={() => setFilterShift('night')}
-            className={`px-3 py-1 text-xs font-bold rounded-md transition-all cursor-pointer ${
-              filterShift === 'night'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-200'
-            }`}
+            disabled={isRangeMode}
+            aria-pressed={filterShift === 'night'}
           >
             Ca đêm (19h - 7h)
           </button>
           <button
+            type="button"
             onClick={() => setFilterShift('day')}
-            className={`px-3 py-1 text-xs font-bold rounded-md transition-all cursor-pointer ${
-              filterShift === 'day'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-200'
-            }`}
+            disabled={isRangeMode}
+            aria-pressed={filterShift === 'day'}
           >
             Ca ngày (7h - 19h)
           </button>
@@ -965,21 +645,24 @@ export default function AccountantView({
           value={filterDriver}
           onChange={setFilterDriver}
           placeholder="Tìm tài xế..."
-          className="w-56"
+          className="management-driver-filter"
         />
 
         {/* Text Search */}
-        <div className="flex-1 min-w-[200px] relative">
+        <div className="management-filter-search relative">
           <Search className="w-4.5 h-4.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Tìm kiếm nhanh (Số công, Hãng tàu, Ghi chú...)"
+            aria-label="Tìm sản lượng"
+            placeholder="Container, hãng tàu, ghi chú…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-slate-100 border border-slate-200 focus:border-slate-300 rounded-lg pl-10 pr-4 py-2 text-xs font-bold focus:outline-none placeholder-slate-400 transition-colors"
+            className="management-input w-full pl-10 pr-9"
           />
           {searchQuery && (
             <button 
+              type="button"
+              aria-label="Xóa từ khóa tìm kiếm"
               onClick={() => setSearchQuery('')}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
             >
@@ -1067,11 +750,11 @@ export default function AccountantView({
       ) : (
       <>
       {/* 3. The Report View (Matching the requested template) */}
-      <div className="flex-1 p-6 overflow-auto">
-        <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-xs print:border-none print:shadow-none print:p-0 print:w-full">
+      <div className="management-production">
+        <div className="management-panel management-production-panel print:border-none print:shadow-none print:p-0 print:w-full">
           
           {/* Paper Title Header */}
-          <div className="text-center mb-6 space-y-1">
+          <div className="management-production-heading text-center mb-6 space-y-1">
             <h2 className="text-xl md:text-2xl font-black text-black tracking-wide border-b-2 border-black inline-block pb-1 uppercase">
               Báo Cáo Theo Ca Cuối Ngày
             </h2>
@@ -1084,7 +767,7 @@ export default function AccountantView({
           </div>
 
           {/* Grid Container Table */}
-          <div className="overflow-x-auto border border-black max-w-full">
+          <div className="management-production-table management-production-entries overflow-x-auto border border-black max-w-full">
             <table className="w-full text-center text-xs border-collapse table-fixed select-text">
               <colgroup>
                 <col className="w-[40px]" />
@@ -1217,7 +900,7 @@ export default function AccountantView({
                 )}
 
                 {/* TỔNG CỘNG ROW (Exact match of totals at bottom) */}
-                <tr className="bg-[#F2F2F2] font-extrabold border-t-2 border-b-2 border-black h-8 text-[11px] font-sans">
+                <tr className="management-report-total bg-[#F2F2F2] font-extrabold border-t-2 border-b-2 border-black h-8 text-[11px] font-sans">
                   <td colSpan={6} className="border-r border-black text-right pr-4 font-black">
                     Tổng cộng
                   </td>
@@ -1242,7 +925,7 @@ export default function AccountantView({
           </div>
 
           {/* Phân trang - 20 dòng/trang, đổi trang là gọi API tải trang mới (trừ khi đang tìm kiếm) */}
-          <div className="flex items-center justify-between mt-4 no-print">
+          <div className="flex flex-wrap items-center justify-between gap-2 mt-4 no-print">
             <span className="text-xs font-semibold text-slate-500">
               {dashboardTotal === 0
                 ? 'Không có dữ liệu'
@@ -1251,6 +934,7 @@ export default function AccountantView({
             </span>
             <div className="flex items-center gap-1.5">
               <button
+                aria-label="Trang trước"
                 onClick={() => setDashboardPage((p) => Math.max(0, p - 1))}
                 disabled={dashboardPage === 0 || pagedLoading}
                 className="p-1.5 border border-slate-300 rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
@@ -1258,6 +942,7 @@ export default function AccountantView({
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <button
+                aria-label="Trang sau"
                 onClick={() => setDashboardPage((p) => Math.min(dashboardTotalPages - 1, p + 1))}
                 disabled={dashboardPage >= dashboardTotalPages - 1 || pagedLoading}
                 className="p-1.5 border border-slate-300 rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
@@ -1268,7 +953,7 @@ export default function AccountantView({
           </div>
 
           {/* Bottom Signatures Block */}
-          <div className="grid grid-cols-2 mt-12 text-center text-xs font-bold font-sans">
+          <div className="hidden print:grid grid-cols-2 mt-12 text-center text-xs font-bold font-sans">
             <div className="space-y-16">
               <div>
                 <p className="uppercase tracking-wider">Lái xe</p>
@@ -1297,18 +982,18 @@ export default function AccountantView({
 
       {/* 4. Accountant/Admin Add & Edit Dialog (Modal) */}
       {showModal && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 flex items-center justify-center p-4 backdrop-blur-xs no-print">
-          <div className="bg-white rounded-2xl max-w-lg w-full border border-slate-200 shadow-2xl p-6 relative">
+        <div className="management-modal-backdrop no-print">
+          <div className="management-modal" role="dialog" aria-modal="true" aria-labelledby="management-job-dialog-title">
             <button 
               onClick={() => setShowModal(false)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 cursor-pointer"
+              aria-label="Đóng biểu mẫu" className="management-icon-button management-modal-close"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-lg font-black text-slate-900 border-b border-slate-100 pb-3 mb-4">
-              {isEditing ? 'Sửa Lượt Chấm Công' : 'Thêm Lượt Chấm Công Mới (Admin/Kế toán)'}
-            </h3>
+            <h2 id="management-job-dialog-title" className="management-modal-title">
+              {isEditing ? 'Sửa lượt chấm công' : 'Thêm lượt chấm công'}
+            </h2>
 
             {formErrorWarning && (
               <div className="mb-4 bg-amber-50 border-2 border-amber-400 p-3 rounded-xl text-amber-900 text-xs flex items-start space-x-2.5">
@@ -1503,7 +1188,7 @@ export default function AccountantView({
                 <button
                   type="submit"
                   disabled={isSavingJob}
-                  className="flex items-center space-x-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-bold rounded-lg shadow-sm cursor-pointer"
+                  className="management-button management-button-primary"
                 >
                   {isSavingJob && <Loader2 className="w-4 h-4 animate-spin" />}
                   <span>{isSavingJob ? (isEditing ? 'Đang cập nhật...' : 'Đang thêm...') : (isEditing ? 'Cập nhật' : 'Thêm mới')}</span>
@@ -1514,8 +1199,7 @@ export default function AccountantView({
         </div>
       )}
 
-      </div> {/* Close Main Content Workspace Area */}
-    </div>
+    </ManagementLayout>
   );
 }
 

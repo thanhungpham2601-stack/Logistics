@@ -3,12 +3,13 @@ import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
   PieChart, Pie, Cell,
 } from 'recharts';
-import { TrendingUp, TrendingDown, Minus, Users, Ship, Activity, Sun, Moon, Package, PackageOpen, Loader2 } from 'lucide-react';
+import { BarChart3, ChartNoAxesCombined, TrendingUp, TrendingDown, Minus, Users, Ship, Activity, Sun, Moon, Package, PackageOpen, Loader2 } from 'lucide-react';
 import { JobEntry, Driver } from '../types';
 import { ContainerSizeRow, OperationTypeRow } from '../lib/supabaseTypes';
 import { todayVN, addDaysToDateStr, daysBetweenDateStr, toVNDateStr, formatDateOnly, getDateRangeUtc, getAutoShift } from '../utils';
 import { fetchJobs } from '../lib/api';
 import DateRangePicker from './DateRangePicker';
+import { ManagementPageHeading } from './ManagementLayout';
 
 interface DashboardOverviewProps {
   drivers: Driver[];
@@ -16,14 +17,14 @@ interface DashboardOverviewProps {
   operations: OperationTypeRow[];
 }
 
-// Bảng màu dùng chung cho các biểu đồ nhiều nhóm (loại tác nghiệp, hãng tàu...) - lặp vòng
-// khi số nhóm nhiều hơn số màu, đồng bộ với bảng màu tác nghiệp bên màn hình tài xế.
-const PALETTE = ['#059669', '#2563eb', '#4f46e5', '#9333ea', '#0d9488', '#ea580c', '#e11d48', '#0891b2'];
+const PALETTE = ['#2563eb', '#0f9d8c', '#8063d8', '#d88924', '#419bcd', '#d66f91', '#65759b', '#c45043'];
 
 const CARGO_HANG_COLOR = '#059669';
 const CARGO_RONG_COLOR = '#64748b';
-const SHIFT_DAY_COLOR = '#f59e0b';
-const SHIFT_NIGHT_COLOR = '#4f46e5';
+const SHIFT_DAY_COLOR = 'var(--theme-primary)';
+const SHIFT_NIGHT_COLOR = '#8bc9ed';
+const FORMAT_NUMBER = new Intl.NumberFormat('vi-VN');
+const FORMAT_DECIMAL = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 function KpiCard({
   label, value, suffix, icon: Icon, deltaPct, colorVar,
@@ -36,43 +37,37 @@ function KpiCard({
   colorVar: string;
 }) {
   return (
-    <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-4 flex items-center justify-between transition-all hover:shadow-md">
-      <div>
-        <span className="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">{label}</span>
-        <span className="text-2xl font-black text-slate-900 font-mono mt-0.5 block">
-          {value}
-          {suffix && <span className="text-xs font-bold text-slate-400 ml-1">{suffix}</span>}
-        </span>
-        {deltaPct !== undefined && deltaPct !== null && (
-          <span
-            className={`text-[11px] font-bold flex items-center gap-0.5 mt-1 ${
-              deltaPct > 0 ? 'text-emerald-600' : deltaPct < 0 ? 'text-red-600' : 'text-slate-400'
-            }`}
-          >
-            {deltaPct > 0 ? <TrendingUp className="w-3 h-3" /> : deltaPct < 0 ? <TrendingDown className="w-3 h-3" /> : <Minus className="w-3 h-3" />}
-            {Math.abs(deltaPct).toFixed(1)}% so với kỳ trước
-          </span>
-        )}
-      </div>
+    <div className="management-panel management-kpi-card">
       <div
-        className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
-        style={{ backgroundColor: `color-mix(in srgb, ${colorVar} 12%, white)`, color: colorVar }}
+        className="management-stat-icon"
+        style={{ backgroundColor: `color-mix(in srgb, ${colorVar} 10%, white)`, color: colorVar }}
       >
-        <Icon className="w-5.5 h-5.5" style={{ color: colorVar }} />
+        <Icon className="w-5 h-5" />
       </div>
+      <span className="management-stat-label">{label}</span>
+      <span className="management-stat-value">
+        {value}
+        {suffix && <span>{suffix}</span>}
+      </span>
+      {deltaPct !== undefined && deltaPct !== null && (
+        <span className={`management-kpi-change ${deltaPct > 0 ? 'text-emerald-700' : deltaPct < 0 ? 'text-red-700' : 'text-slate-500'}`}>
+          {deltaPct > 0 ? <TrendingUp size={13} /> : deltaPct < 0 ? <TrendingDown size={13} /> : <Minus size={13} />}
+          {FORMAT_DECIMAL.format(Math.abs(deltaPct))}% so với kỳ trước
+        </span>
+      )}
     </div>
   );
 }
 
 function ChartCard({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5">
-      <div className="mb-4">
-        <h3 className="text-sm font-bold text-slate-900">{title}</h3>
-        {subtitle && <p className="text-[11px] text-slate-400 mt-0.5">{subtitle}</p>}
-      </div>
+    <section className="management-panel management-chart-card">
+      <header className="management-chart-heading">
+        <h2>{title}</h2>
+        {subtitle && <p>{subtitle}</p>}
+      </header>
       {children}
-    </div>
+    </section>
   );
 }
 
@@ -86,6 +81,9 @@ export default function DashboardOverview({ drivers, sizes, operations }: Dashbo
   const daysInRange = daysBetweenDateStr(from, to);
   const prevTo = addDaysToDateStr(from, -1);
   const prevFrom = addDaysToDateStr(prevTo, -(daysInRange - 1));
+  const previousPeriodLabel = prevFrom === prevTo
+    ? formatDateOnly(`${prevTo}T12:00:00Z`)
+    : `${formatDateOnly(`${prevFrom}T12:00:00Z`)} – ${formatDateOnly(`${prevTo}T12:00:00Z`)}`;
 
   // Tải trực tiếp từ Supabase đúng khoảng ngày đang chọn (và kỳ liền trước để so sánh) mỗi khi đổi
   // khoảng ngày - không giữ toàn bộ lịch sử job_entries trong bộ nhớ, và luôn thấy ngay lượt chấm
@@ -93,15 +91,21 @@ export default function DashboardOverview({ drivers, sizes, operations }: Dashbo
   const [periodJobs, setPeriodJobs] = useState<JobEntry[]>([]);
   const [prevPeriodJobs, setPrevPeriodJobs] = useState<JobEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setLoadFailed(false);
     Promise.all([fetchJobs(getDateRangeUtc(from, to)), fetchJobs(getDateRangeUtc(prevFrom, prevTo))])
       .then(([curr, prev]) => {
         if (cancelled) return;
         setPeriodJobs(curr);
         setPrevPeriodJobs(prev);
+      })
+      .catch(() => {
+        if (!cancelled) setLoadFailed(true);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -109,7 +113,7 @@ export default function DashboardOverview({ drivers, sizes, operations }: Dashbo
     return () => {
       cancelled = true;
     };
-  }, [from, to, prevFrom, prevTo]);
+  }, [from, to, prevFrom, prevTo, attempt]);
 
   const pctChange = (curr: number, prev: number): number | null => {
     if (prev === 0) return curr > 0 ? 100 : null;
@@ -154,7 +158,7 @@ export default function DashboardOverview({ drivers, sizes, operations }: Dashbo
     const counts = new Map<string, number>();
     for (const j of periodJobs) counts.set(j.operation, (counts.get(j.operation) ?? 0) + 1);
     return Array.from(counts.entries())
-      .map(([code, value]) => ({ name: operations.find((o) => o.code === code)?.label ?? code, value }))
+      .map(([code, value]) => ({ code, name: operations.find((o) => o.code === code)?.label ?? code, value }))
       .sort((a, b) => b.value - a.value);
   }, [periodJobs, operations]);
 
@@ -189,80 +193,107 @@ export default function DashboardOverview({ drivers, sizes, operations }: Dashbo
       .slice(0, 10);
   }, [periodJobs]);
 
-  const shiftPieData = [
-    { name: 'Ca ngày', value: dayShiftCount, color: SHIFT_DAY_COLOR },
-    { name: 'Ca đêm', value: nightShiftCount, color: SHIFT_NIGHT_COLOR },
-  ];
-  const cargoPieData = [
-    { name: 'Có hàng', value: cargoHangCount, color: CARGO_HANG_COLOR },
-    { name: 'Rỗng', value: cargoRongCount, color: CARGO_RONG_COLOR },
-  ];
-
   return (
-    <div className="flex-1 p-6 space-y-6 overflow-auto">
-      {/* Bộ chọn khoảng thời gian - độc lập với bộ lọc ca/ngày của các tab khác vì trang này
-          xem xu hướng nhiều ngày, không phải 1 ca cụ thể. */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <DateRangePicker from={from} to={to} onChange={(nf, nt) => { setFrom(nf); setTo(nt); }} />
-        <span className="text-xs text-slate-400 font-medium">
-          So sánh với kỳ liền trước ({formatDateOnly(`${prevFrom}T12:00:00Z`)} - {formatDateOnly(`${prevTo}T12:00:00Z`)})
-        </span>
-      </div>
+    <>
+      <ManagementPageHeading
+        title="Tổng quan"
+        section="Vận hành"
+        description={`So sánh với kỳ trước: ${previousPeriodLabel}`}
+        actions={<DateRangePicker from={from} to={to} onChange={(newFrom, newTo) => { setFrom(newFrom); setTo(newTo); }} />}
+      />
 
-      {loading && periodJobs.length === 0 && prevPeriodJobs.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-400">
-          <Loader2 className="w-8 h-8 mx-auto animate-spin mb-2" />
-          <p className="text-sm font-bold">Đang tải dữ liệu...</p>
+      {loading ? (
+        <div className="management-panel management-dashboard-state" role="status">
+          <Loader2 size={24} className="animate-spin" />
+          <p>Đang tải dữ liệu...</p>
         </div>
-      ) : totalCount === 0 && prevCount === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-400">
-          <Activity className="w-10 h-10 mx-auto opacity-30 mb-2" />
-          <p className="text-sm font-bold">Không có dữ liệu sản lượng trong khoảng thời gian này.</p>
+      ) : loadFailed ? (
+        <div className="management-panel management-dashboard-state" role="alert">
+          <p>Không thể tải dữ liệu sản lượng.</p>
+          <button type="button" className="management-button" onClick={() => setAttempt((previous) => previous + 1)}>Thử lại</button>
         </div>
       ) : (
         <>
-          {/* KPI cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <KpiCard label="Tổng sản lượng kỳ này" value={String(totalCount)} suffix="công" icon={TrendingUp} deltaPct={pctChange(totalCount, prevCount)} colorVar="#2563eb" />
-            <KpiCard label="Trung bình mỗi ngày" value={avgPerDay.toFixed(1)} suffix="công/ngày" icon={Activity} colorVar="#059669" />
-            <KpiCard label="Tài xế hoạt động" value={String(activeDrivers)} suffix={`/ ${drivers.length} tài xế`} icon={Users} colorVar="#7c3aed" />
-            <KpiCard label="Hãng tàu giao dịch" value={String(activeLines)} suffix="hãng" icon={Ship} colorVar="#d97706" />
+          <div className="management-kpis">
+            <KpiCard label="Tổng sản lượng" value={FORMAT_NUMBER.format(totalCount)} suffix="công" icon={ChartNoAxesCombined} deltaPct={pctChange(totalCount, prevCount)} colorVar="var(--theme-primary)" />
+            <KpiCard label="Trung bình mỗi ngày" value={FORMAT_DECIMAL.format(avgPerDay)} suffix="công/ngày" icon={Activity} colorVar="#087f70" />
+            <KpiCard label="Tài xế hoạt động" value={FORMAT_NUMBER.format(activeDrivers)} suffix={`/ ${FORMAT_NUMBER.format(drivers.length)} tài xế`} icon={Users} colorVar="#6848c7" />
+            <KpiCard label="Hãng tàu giao dịch" value={FORMAT_NUMBER.format(activeLines)} suffix="hãng" icon={Ship} colorVar="#a85808" />
           </div>
 
-          {/* Xu hướng theo ngày */}
-          <ChartCard title="Xu hướng sản lượng theo ngày" subtitle="Chia theo ca ngày / ca đêm">
-            <ResponsiveContainer width="100%" height={280}>
-              <BarChart data={trendData} margin={{ top: 4, right: 8, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={{ stroke: '#e2e8f0' }} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} allowDecimals={false} />
-                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: '1px solid #e2e8f0' }} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="Ca ngày" stackId="shift" fill={SHIFT_DAY_COLOR} radius={[0, 0, 0, 0]} />
-                <Bar dataKey="Ca đêm" stackId="shift" fill={SHIFT_NIGHT_COLOR} radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </ChartCard>
-
-          <div className="grid lg:grid-cols-2 gap-6">
-            <ChartCard title="Cơ cấu theo loại tác nghiệp">
-              {operationData.length === 0 ? (
+          <div className="management-dashboard-primary">
+            <ChartCard title="Sản lượng theo ngày" subtitle="Số công theo ca ngày và ca đêm">
+              {totalCount === 0 ? (
                 <EmptyChartHint />
               ) : (
-                <ResponsiveContainer width="100%" height={300}>
-                  <PieChart>
-                    <Pie data={operationData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={60} outerRadius={100} paddingAngle={2} isAnimationActive={false}>
-                      {operationData.map((_, i) => (
-                        <Cell key={i} fill={PALETTE[i % PALETTE.length]} />
-                      ))}
-                    </Pie>
+                <ResponsiveContainer width="100%" height={286}>
+                  <BarChart data={trendData} margin={{ top: 8, right: 8, left: -22, bottom: 0 }} barSize={24}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                    <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={{ stroke: '#e2e8f0' }} tickLine={false} />
+                    <YAxis tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} allowDecimals={false} />
                     <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: '1px solid #e2e8f0' }} />
-                    <Legend wrapperStyle={{ fontSize: 11 }} />
-                  </PieChart>
+                    <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" formatter={(label) => <span className="text-slate-600">{label}</span>} />
+                    <Bar dataKey="Ca ngày" stackId="shift" fill={SHIFT_DAY_COLOR} isAnimationActive={false} />
+                    <Bar dataKey="Ca đêm" stackId="shift" fill={SHIFT_NIGHT_COLOR} isAnimationActive={false} />
+                  </BarChart>
                 </ResponsiveContainer>
               )}
             </ChartCard>
 
+            <ChartCard title="Cơ cấu tác nghiệp">
+              {operationData.length === 0 ? (
+                <EmptyChartHint />
+              ) : (
+                <>
+                  <div className="management-donut">
+                    <ResponsiveContainer width="100%" height={170}>
+                      <PieChart>
+                        <Pie data={operationData} dataKey="value" nameKey="name" innerRadius={54} outerRadius={76} paddingAngle={operationData.length > 1 ? 3 : 0} stroke="none" isAnimationActive={false}>
+                          {operationData.map(({ code }, index) => (
+                            <Cell key={code} fill={PALETTE[index % PALETTE.length]} />
+                          ))}
+                        </Pie>
+                        <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: '1px solid #e2e8f0' }} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <div className="management-donut-total" aria-hidden="true">
+                      <strong>{FORMAT_NUMBER.format(totalCount)}</strong>
+                      <span>tổng số công</span>
+                    </div>
+                  </div>
+                  <ul className="management-chart-legend">
+                    {operationData.map(({ code, name, value }, index) => (
+                      <li key={code}>
+                        <span className="management-legend-dot" style={{ backgroundColor: PALETTE[index % PALETTE.length] }} />
+                        <span>{name}</span>
+                        <strong>{FORMAT_NUMBER.format(value)}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </ChartCard>
+          </div>
+
+          <div className="management-dashboard-secondary">
+            <MiniSplitCard
+              title="Sản lượng theo ca"
+              items={[
+                { label: 'Ca ngày', value: dayShiftCount, color: SHIFT_DAY_COLOR, icon: Sun },
+                { label: 'Ca đêm', value: nightShiftCount, color: '#3973a7', icon: Moon },
+              ]}
+            />
+            <MiniSplitCard
+              title="Tình trạng container"
+              items={[
+                { label: 'Có hàng', value: cargoHangCount, color: CARGO_HANG_COLOR, icon: Package },
+                { label: 'Rỗng', value: cargoRongCount, color: CARGO_RONG_COLOR, icon: PackageOpen },
+              ]}
+            />
+          </div>
+
+          {totalCount > 0 && (
+          <div className="management-dashboard-secondary">
             <ChartCard title="Cơ cấu theo kích thước container">
               {sizeData.length === 0 ? (
                 <EmptyChartHint />
@@ -282,9 +313,6 @@ export default function DashboardOverview({ drivers, sizes, operations }: Dashbo
                 </ResponsiveContainer>
               )}
             </ChartCard>
-          </div>
-
-          <div className="grid lg:grid-cols-2 gap-6">
             <ChartCard title="Top hãng tàu theo sản lượng">
               {lineData.length === 0 ? (
                 <EmptyChartHint />
@@ -318,30 +346,20 @@ export default function DashboardOverview({ drivers, sizes, operations }: Dashbo
             </ChartCard>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <MiniSplitCard
-              title="Ca ngày / Ca đêm"
-              items={[
-                { label: 'Ca ngày', value: dayShiftCount, color: SHIFT_DAY_COLOR, icon: Sun },
-                { label: 'Ca đêm', value: nightShiftCount, color: SHIFT_NIGHT_COLOR, icon: Moon },
-              ]}
-            />
-            <MiniSplitCard
-              title="Container rỗng / có hàng"
-              items={[
-                { label: 'Có hàng', value: cargoHangCount, color: CARGO_HANG_COLOR, icon: Package },
-                { label: 'Rỗng', value: cargoRongCount, color: CARGO_RONG_COLOR, icon: PackageOpen },
-              ]}
-            />
-          </div>
+          )}
         </>
       )}
-    </div>
+    </>
   );
 }
 
 function EmptyChartHint() {
-  return <div className="h-[220px] flex items-center justify-center text-xs text-slate-400">Không có dữ liệu</div>;
+  return (
+    <div className="management-empty-chart">
+      <span><BarChart3 size={22} aria-hidden="true" /></span>
+      <p>Không có dữ liệu trong khoảng đã chọn</p>
+    </div>
+  );
 }
 
 function MiniSplitCard({
@@ -352,8 +370,8 @@ function MiniSplitCard({
 }) {
   const total = items.reduce((s, i) => s + i.value, 0);
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5">
-      <h3 className="text-sm font-bold text-slate-900 mb-3">{title}</h3>
+    <div className="management-panel management-chart-card">
+      <h2 className="management-chart-title">{title}</h2>
       <div className="flex h-2.5 rounded-full overflow-hidden bg-slate-100 mb-3">
         {items.map((item, i) => (
           <div
@@ -375,8 +393,8 @@ function MiniSplitCard({
                 <Icon className="w-4 h-4" />
               </div>
               <div>
-                <p className="text-sm font-black text-slate-900 font-mono leading-tight">{item.value} <span className="text-[10px] text-slate-400 font-bold">({pct}%)</span></p>
-                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">{item.label}</p>
+                <p className="text-sm font-semibold text-slate-900 tabular-nums leading-tight">{item.value} <span className="text-[10px] text-slate-400 font-bold">({pct}%)</span></p>
+                <p className="text-xs text-slate-600">{item.label}</p>
               </div>
             </div>
           );
